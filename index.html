@@ -85,8 +85,8 @@ const ctx = canvas.getContext('2d');
 const speed = 1.46;
 const startingLives = 5;
 const runDuration = 180;
-const trophyTargets = [50,100,175,250,350,500];
-const rowDistance = 1.96;
+const trophyTargets = [70,140,230,330,450,620];
+const rowDistance = 1.84;
 const mooseLimit = 3;
 const sightDistance = speed * 2.35;
 const intro = byId('message').textContent;
@@ -190,7 +190,8 @@ function effect(hit) {
 let elapsed, distance, nextRow, score, lives, position, objects, flash, hoofLean, heartBonusUntil, nextMoose, mooseCount, nextForestAnimal, forestAnimal, safeSide;
 const steering = new Map();
 const mandarinWidth = () => Math.min(width*.142,height*.174);
-function obstacleWidth(type) {
+function obstacleWidth(type, wideGate=false) {
+  if(wideGate && width<height) return Math.min(width*.225,height*.48);
   if(type==='fox') return Math.min(width*.192,height*.266);
   if(type==='wolf') return Math.min(width*.226,height*.316);
   if(type==='moose') return Math.min(width*.269,height*.373);
@@ -441,7 +442,7 @@ function draw() {
     const [x,y,scale]=project(depth,item.position,horizon);
     const collectible=item.type==='mandarin';
     const image=art[item.type];
-    const maxSize=collectible ? mandarinWidth() : obstacleWidth(item.type);
+    const maxSize=collectible ? mandarinWidth() : obstacleWidth(item.type,item.wideGate);
     const size=maxSize*scale;
     ctx.save();
     ctx.globalAlpha=Math.min(1,depth/.22);
@@ -585,7 +586,7 @@ function advance(dt) {
   flash=Math.max(0,flash-dt);
   while(nextRow<=distance+sightDistance) {
     const mooseRow=mooseCount<mooseLimit && nextRow>=nextMoose;
-    if(Math.random()<.83) safeSide=-safeSide;
+    if(Math.random()<.92) safeSide=-safeSide;
     const side=-safeSide;
     if(mooseRow) {
       mooseCount++;
@@ -602,33 +603,35 @@ function advance(dt) {
       nextForestAnimal=nextRow+speed*(4+Math.random()*3);
     }
 
-    const twoRocks=!animal && Math.random()<.87;
-    const blockCenter=twoRocks && Math.random()<.85;
-    const aligned=!twoRocks && Math.random()<.23;
-    const obstaclePosition=Math.random()<.33 ? 0 : side*.69;
+    const pair=!animal && Math.random()<.98;
+    const wideGate=pair && Math.random()<.14;
+    const aligned=Math.random()<.23;
     if(nextRow>speed) {
       if(animal) {
         objects.push({distance:nextRow,position:side*.68,type:animal});
-      } else if(twoRocks) {
-        for(const edge of blockCenter ? [0,side*.77] : [-.77,.77]) {
-          objects.push({distance:nextRow+.19,position:edge,type:'rock'});
+      } else if(pair) {
+        const positions=wideGate ? [-.94,.94] : [0,side*.77];
+        for(const position of positions) {
+          objects.push({distance:nextRow+.19,position,type:'rock',wideGate});
         }
       } else {
-        objects.push({distance:nextRow+.19,position:obstaclePosition,type:Math.random()<.88?'rock':'log'});
+        objects.push({distance:nextRow+.19,position:side*.69,type:'log'});
       }
     }
 
-    const furthestFromObstacle=obstaclePosition===0 ? side*.65 : -obstaclePosition;
+    const furthestFromObstacle=wideGate ? 0 : -side*.78;
     let pickupDistance=nextRow+.19;
     const count=5+Math.floor(Math.random()*3);
     for(let i=0;i<count;i++) {
-      let position=animal ? -side*.68 : twoRocks && i<3 ? (blockCenter ? -side*.78 : 0) : furthestFromObstacle;
-      if(!animal&&!aligned) {
+      let position=animal ? -side*.68 : furthestFromObstacle;
+      if(pair&&!wideGate) {
+        // Begin in the clear lane, then lead the player toward the center for the next row.
+        if(i>2) position*=1-(i-2)/(count-3);
+      } else if(!animal&&!aligned) {
         if(i>=3) position=(Math.random()-.5)*1.57;
-        else if(!twoRocks) position+=(Math.random()-.5)*.24;
+        else if(!pair) position+=(Math.random()-.5)*.24;
       }
-      if(i===3 && !aligned) position=0;
-      if(i===4 && aligned) position=0;
+      if((!pair||wideGate) && ((i===3&&!aligned)||(i===4&&aligned))) position=0;
       objects.push({distance:pickupDistance,position,type:'mandarin'});
       pickupDistance+=.19+Math.random()*.075;
     }
@@ -641,7 +644,7 @@ function advance(dt) {
     const isAnimal=['fox','wolf','moose'].includes(item.type);
     const reach=item.type==='mandarin'
       ? hoofWidth()*.27+mandarinWidth()*.42
-      : obstacleWidth(item.type)*(isAnimal?.50:.46)+hoofWidth()*.38;
+      : obstacleWidth(item.type,item.wideGate)*(isAnimal?.50:.46)+hoofWidth()*.38;
     if(separation>reach) continue;
     if(item.type==='mandarin') {
       collectMandarin();
