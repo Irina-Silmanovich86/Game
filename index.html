@@ -261,7 +261,7 @@ function effect(hit) {
   thump.start(start);
   thump.stop(start+.20);
 }
-let elapsed, distance, nextRow, score, lives, position, objects, flash, hoofLean, heartBonusUntil, nextMoose, mooseCount, nextForestAnimal, forestAnimal, safeSide, nextBird, passingBird, nextSnow, snowCovered, snowWipe, snowHold, snowAssist, snowAssistPending, snowClearDistance;
+let elapsed, distance, nextRow, score, lives, position, objects, flash, hoofLean, heartBonusUntil, nextMoose, mooseCount, nextForestAnimal, forestAnimal, safeSide, nextBird, passingBird, nextSnow, snowCovered, snowWipe, snowHold;
 const steering = new Map();
 const mandarinWidth = () => Math.min(width*.142,height*.174);
 function obstacleWidth(type, wideGate=false) {
@@ -292,9 +292,6 @@ function reset() {
   snowCovered=false;
   snowWipe=0;
   snowHold=0;
-  snowAssist=null;
-  snowAssistPending=false;
-  snowClearDistance=0;
   nextMoose = speed*(11+Math.random()*5);
   objects = [];
 }
@@ -697,8 +694,6 @@ function move(amount) {
 function beginSteering(input,direction) {
   if(state!=='running'||steering.has(input)) return;
   if(audio && audio.state!=='running' && !muted) startAudio();
-  snowAssist=null;
-  snowAssistPending=false;
   steering.set(input,direction);
   move(direction*.11);
   draw();
@@ -720,13 +715,7 @@ function advance(dt,clockDelta=dt) {
   const direction=Array.from(steering.values()).reduce((sum,value)=>sum+value,0);
   const turning=Math.sign(direction);
   const previousPosition=position;
-  if(!snowCovered) {
-    if(snowAssist!==null && !turning) {
-      const remaining=snowAssist-position;
-      move(Math.sign(remaining)*Math.min(Math.abs(remaining),dt*2.35));
-      if(Math.abs(snowAssist-position)<.001) snowAssist=null;
-    } else move(turning*dt*3.08);
-  }
+  if(!snowCovered) move(turning*dt*3.08);
   const tiltTarget=position===previousPosition?0:turning*.28;
   hoofLean+=(tiltTarget-hoofLean)*Math.min(1,dt*(tiltTarget?14:23));
   if(!tiltTarget && Math.abs(hoofLean)<.002) hoofLean=0;
@@ -735,7 +724,6 @@ function advance(dt,clockDelta=dt) {
   const mobile=usesTouchControls();
   const rowSpacing=mobile?touchRowDistance:rowDistance;
   while(nextRow<=distance+sightDistance) {
-    if(nextRow<snowClearDistance) { nextRow+=rowSpacing; continue; }
     if(nextRow>=nextSnow) {
       objects.push({distance:nextRow,position:.68,type:'snow'});
       nextSnow=nextRow+speed*(12+Math.random()*5);
@@ -802,10 +790,8 @@ function advance(dt,clockDelta=dt) {
     }
     nextRow+=rowSpacing;
   }
-  planSnowAssist();
   while(objects.length && objects[0].distance<=distance) {
     const item=objects.shift();
-    if(item.type!=='mandarin' && item.distance<snowClearDistance) continue;
     if(item.type==='snow') {
       if(snowCovered||elapsed>=runDuration) continue;
       const squirrelReach=Math.min(width*.24,height*.29)*.5+hoofWidth()*.38;
@@ -865,27 +851,6 @@ function usesTouchControls() {
     || ((window.navigator?.maxTouchPoints||0)>0 && width<=950);
 }
 
-function resumeAfterSnow() {
-  if(!usesTouchControls()) return;
-  snowClearDistance=distance+speed*2.5;
-  objects=objects.filter(item=>item.type==='mandarin'||item.distance>=snowClearDistance);
-  passingBird=null;
-  snowAssistPending=true;
-}
-
-function planSnowAssist() {
-  if(!snowAssistPending||snowCovered) return;
-  const obstacle=objects.find(item=>item.type!=='mandarin'&&item.distance>=snowClearDistance);
-  if(!obstacle) return;
-  snowAssistPending=false;
-  const group=objects.filter(item=>item.type!=='mandarin'&&item.distance===obstacle.distance);
-  const isClear=lane=>group.every(item=>
-    Math.abs(lane-item.position)*roadReach()>obstacleReach(item)+width*.013);
-  if(isClear(position)) return;
-  const candidates=[-.88,0,.88].filter(isClear).sort((a,b)=>Math.abs(a-position)-Math.abs(b-position));
-  snowAssist=candidates[0]??null;
-}
-
 function frame(now) {
   if(state==='running') {
     const clockDelta=last===null?0:Math.max(0,(now-last)/1000);
@@ -904,7 +869,6 @@ function frame(now) {
           snowWipe=0;
           if(!lives) setState('finished');
           else {
-            resumeAfterSnow();
             byId('controls').hidden=false;
             byId('pause').focus({preventScroll:true});
           }
@@ -953,7 +917,7 @@ for(const [id,direction] of [['left',-1],['right',1]]) {
     button.addEventListener(name,event=>steering.delete(event.pointerId));
   }
   button.addEventListener('click',event=>{
-    if(event.detail===0 && state==='running' && !snowCovered) { snowAssist=null; snowAssistPending=false; move(direction*.23); draw(); }
+    if(event.detail===0 && state==='running' && !snowCovered) { move(direction*.23); draw(); }
   });
 }
 addEventListener('keydown',event=>{
