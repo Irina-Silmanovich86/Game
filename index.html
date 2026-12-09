@@ -96,6 +96,7 @@ const startingLives = 5;
 const runDuration = 180;
 const trophyTargets = [100,250,450,650];
 const rowDistance = 1.63;
+const touchRowDistance = 1.38;
 const mooseLimit = 3;
 const sightDistance = speed * 2.35;
 const intro = byId('message').textContent;
@@ -731,12 +732,14 @@ function advance(dt,clockDelta=dt) {
   if(!tiltTarget && Math.abs(hoofLean)<.002) hoofLean=0;
   flash=Math.max(0,flash-dt);
   if(passingBird && distance-passingBird.distance>speed*.76) passingBird=null;
+  const mobile=usesTouchControls();
+  const rowSpacing=mobile?touchRowDistance:rowDistance;
   while(nextRow<=distance+sightDistance) {
-    if(nextRow<snowClearDistance) { nextRow+=rowDistance; continue; }
+    if(nextRow<snowClearDistance) { nextRow+=rowSpacing; continue; }
     if(nextRow>=nextSnow) {
       objects.push({distance:nextRow,position:.68,type:'snow'});
       nextSnow=nextRow+speed*(12+Math.random()*5);
-      nextRow+=rowDistance*1.05;
+      nextRow+=rowSpacing*1.05;
       continue;
     }
     const mooseRow=mooseCount<mooseLimit && nextRow>=nextMoose;
@@ -762,7 +765,7 @@ function advance(dt,clockDelta=dt) {
       objects.push({distance:nextRow,position:-.76,type:'rock'});
       for(let i=0;i<5;i++) objects.push({distance:nextRow+i*.23,position:.80,type:'mandarin'});
       nextBird=nextRow+speed*(7+Math.random()*3);
-      nextRow+=rowDistance;
+      nextRow+=rowSpacing;
       continue;
     }
     const pair=!animal && Math.random()<.98;
@@ -795,9 +798,9 @@ function advance(dt,clockDelta=dt) {
       }
       if((!pair||wideGate) && ((i===3&&!aligned)||(i===4&&aligned))) position=0;
       objects.push({distance:pickupDistance,position,type:'mandarin'});
-      pickupDistance+=.17+Math.random()*.06;
+      pickupDistance+=mobile ? .142+Math.random()*.049 : .17+Math.random()*.06;
     }
-    nextRow+=rowDistance;
+    nextRow+=rowSpacing;
   }
   planSnowAssist();
   while(objects.length && objects[0].distance<=distance) {
@@ -857,10 +860,13 @@ function obstacleReach(item) {
   return obstacleWidth(item.type,item.wideGate)*(animal?.50:.46)+hoofWidth()*.38;
 }
 
-function resumeAfterSnow() {
-  const touchControls=window.matchMedia?.('(pointer: coarse)').matches
+function usesTouchControls() {
+  return window.matchMedia?.('(pointer: coarse)').matches
     || ((window.navigator?.maxTouchPoints||0)>0 && width<=950);
-  if(!touchControls) return;
+}
+
+function resumeAfterSnow() {
+  if(!usesTouchControls()) return;
   snowClearDistance=distance+speed*2.5;
   objects=objects.filter(item=>item.type==='mandarin'||item.distance>=snowClearDistance);
   passingBird=null;
