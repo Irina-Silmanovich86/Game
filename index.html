@@ -858,6 +858,9 @@ function obstacleReach(item) {
 }
 
 function resumeAfterSnow() {
+  const touchControls=window.matchMedia?.('(pointer: coarse)').matches
+    || ((window.navigator?.maxTouchPoints||0)>0 && width<=950);
+  if(!touchControls) return;
   snowClearDistance=distance+speed*2.5;
   objects=objects.filter(item=>item.type==='mandarin'||item.distance>=snowClearDistance);
   passingBird=null;
