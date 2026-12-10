@@ -726,7 +726,7 @@ function advance(dt,clockDelta=dt) {
   while(nextRow<=distance+sightDistance) {
     if(nextRow>=nextSnow) {
       objects.push({distance:nextRow,position:.68,type:'snow'});
-      nextSnow=nextRow+speed*(12+Math.random()*5);
+      nextSnow=mobile ? Infinity : nextRow+speed*(12+Math.random()*5);
       nextRow+=rowSpacing*1.05;
       continue;
     }
